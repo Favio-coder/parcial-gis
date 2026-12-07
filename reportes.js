@@ -38,10 +38,14 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 
 // Todos los marcadores, iniciales y nuevos, pertenecen a este único grupo.
 const grupoReportes = L.featureGroup().addTo(mapa);
+const grupoAreas = L.featureGroup().addTo(mapa);
+const marcadoresReportes = [];
 
 // Elementos del panel que se actualizan durante el uso de la página.
 const selectorTipo = document.getElementById("tipoIncidencia");
+const selectorFiltro = document.getElementById("filtroTipo");
 const elementoContador = document.getElementById("contador");
+const elementoContadorAreas = document.getElementById("contadorAreas");
 const elementoMensaje = document.getElementById("mensaje");
 
 // Construye una tabla emergente con todos los atributos de un reporte base.
@@ -72,6 +76,7 @@ function agregarMarcador(reporte, contenidoPopup) {
   });
   marcador.bindPopup(contenidoPopup);
   grupoReportes.addLayer(marcador);
+  marcadoresReportes.push({ marcador: marcador, tipo: reporte.tipo });
   return marcador;
 }
 
@@ -95,9 +100,32 @@ controlLeyenda.addTo(mapa);
 
 // El contador siempre refleja reportes base más reportes agregados en esta sesión.
 function actualizarContador() {
-  elementoContador.textContent = `Total de reportes: ${reportesBase.length + nuevosReportes.length}`;
+  elementoContador.textContent = reportesBase.length + nuevosReportes.length;
 }
 actualizarContador();
+
+// El filtro oculta o muestra marcadores sin quitarlos del grupo de reportes.
+function aplicarFiltro() {
+  const tipoElegido = selectorFiltro.value;
+  let cantidadVisible = 0;
+
+  marcadoresReportes.forEach((elemento) => {
+    const mostrar = tipoElegido === "Todos" || elemento.tipo === tipoElegido;
+    if (mostrar) {
+      cantidadVisible += 1;
+      if (!mapa.hasLayer(elemento.marcador)) {
+        mapa.addLayer(elemento.marcador);
+      }
+    } else if (mapa.hasLayer(elemento.marcador)) {
+      mapa.removeLayer(elemento.marcador);
+    }
+  });
+
+  const nombreFiltro = tipoElegido === "Todos" ? "todos los tipos" : tipoElegido;
+  elementoMensaje.textContent = `Filtro: ${nombreFiltro}. Se muestran ${cantidadVisible} de ${marcadoresReportes.length} reportes.`;
+}
+
+selectorFiltro.addEventListener("change", aplicarFiltro);
 
 // Al hacer clic se valida el tipo y, si corresponde, se registra una nueva incidencia.
 mapa.on("click", (evento) => {
@@ -135,8 +163,87 @@ mapa.on("click", (evento) => {
 
   const marcadorNuevo = agregarMarcador(nuevoReporte, popupNuevo);
   actualizarContador();
+  aplicarFiltro();
   console.log(nuevosReportes);
-  marcadorNuevo.openPopup();
+  if (mapa.hasLayer(marcadorNuevo)) {
+    marcadorNuevo.openPopup();
+  }
+});
+
+// Traducir al español los controles y mensajes de Leaflet.draw.
+L.drawLocal.draw.toolbar.actions.title = "Cancelar el dibujo";
+L.drawLocal.draw.toolbar.actions.text = "Cancelar";
+L.drawLocal.draw.toolbar.buttons.polygon = "Dibujar un área poligonal";
+L.drawLocal.draw.toolbar.buttons.rectangle = "Dibujar un área rectangular";
+L.drawLocal.draw.toolbar.buttons.circle = "Dibujar un área circular";
+L.drawLocal.draw.handlers.polygon.tooltip.start = "Haz clic para iniciar el área.";
+L.drawLocal.draw.handlers.polygon.tooltip.cont = "Haz clic para agregar vértices al área.";
+L.drawLocal.draw.handlers.polygon.tooltip.end = "Haz clic en el primer punto para cerrar el área.";
+L.drawLocal.draw.handlers.rectangle.tooltip.start = "Haz clic y arrastra para dibujar el rectángulo.";
+L.drawLocal.draw.handlers.rectangle.tooltip.end = "Suelta el botón para terminar el rectángulo.";
+L.drawLocal.draw.handlers.circle.tooltip.start = "Haz clic y arrastra para dibujar el círculo.";
+L.drawLocal.draw.handlers.circle.tooltip.end = "Suelta el botón para terminar el círculo.";
+L.drawLocal.edit.toolbar.actions.save.title = "Guardar los cambios";
+L.drawLocal.edit.toolbar.actions.save.text = "Guardar";
+L.drawLocal.edit.toolbar.actions.cancel.title = "Cancelar la edición";
+L.drawLocal.edit.toolbar.actions.cancel.text = "Cancelar";
+L.drawLocal.edit.toolbar.actions.clearAll.title = "Cancelar la eliminación";
+L.drawLocal.edit.toolbar.actions.clearAll.text = "Cancelar";
+L.drawLocal.edit.toolbar.buttons.edit = "Editar las áreas";
+L.drawLocal.edit.toolbar.buttons.editDisabled = "No hay áreas para editar";
+L.drawLocal.edit.toolbar.buttons.remove = "Eliminar áreas";
+L.drawLocal.edit.toolbar.buttons.removeDisabled = "No hay áreas para eliminar";
+L.drawLocal.edit.handlers.edit.tooltip.text = "Arrastra los puntos para cambiar la forma.";
+L.drawLocal.edit.handlers.edit.tooltip.subtext = "Selecciona Guardar o Cancelar al terminar.";
+L.drawLocal.edit.handlers.remove.tooltip.text = "Selecciona las áreas que quieras eliminar.";
+L.drawLocal.edit.handlers.remove.tooltip.subtext = "Selecciona Eliminar para confirmar.";
+
+// Añadir las herramientas para dibujar, editar y borrar áreas del mapa.
+const controlDibujo = new L.Control.Draw({
+  position: "topleft",
+  draw: {
+    polyline: false,
+    marker: false,
+    circlemarker: false,
+    polygon: { allowIntersection: false, showArea: true },
+    rectangle: true,
+    circle: true
+  },
+  edit: {
+    featureGroup: grupoAreas,
+    edit: true,
+    remove: true
+  }
+});
+mapa.addControl(controlDibujo);
+
+// Cada área nueva queda guardada en un grupo editable y recibe una etiqueta.
+mapa.on(L.Draw.Event.CREATED, (evento) => {
+  const capa = evento.layer;
+  const numeroArea = grupoAreas.getLayers().length + 1;
+  const nombresFormas = {
+    polygon: "poligonal",
+    rectangle: "rectangular",
+    circle: "circular"
+  };
+  const forma = nombresFormas[evento.layerType] || "dibujada";
+
+  capa.bindPopup(
+    `<div class="popup-area"><strong>Área ${numeroArea}</strong><br>` +
+    `Forma: ${forma}<br>Usa la herramienta de edición para modificarla.</div>`
+  );
+  grupoAreas.addLayer(capa);
+  elementoContadorAreas.textContent = grupoAreas.getLayers().length;
+  elementoMensaje.textContent = `Área ${numeroArea} creada. Puedes mover sus vértices con la herramienta de edición.`;
+});
+
+// Mantener el contador y el aviso sincronizados después de editar o borrar áreas.
+mapa.on(L.Draw.Event.EDITED, () => {
+  elementoMensaje.textContent = "Los cambios de las áreas se guardaron.";
+});
+mapa.on(L.Draw.Event.DELETED, () => {
+  elementoContadorAreas.textContent = grupoAreas.getLayers().length;
+  elementoMensaje.textContent = "Las áreas seleccionadas se eliminaron.";
 });
 
 // Encuadrar todos los puntos existentes dentro del área visible.

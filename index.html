@@ -3,15 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Visor de incidencias urbanas de Huancayo elaborado con Leaflet.">
+  <meta name="description" content="Visor y editor de incidencias urbanas de Huancayo elaborado con Leaflet.">
   <title>Visor de Incidencias Urbanas – Huancayo</title>
 
-  <!-- Leaflet 1.9.4 se carga desde unpkg, sin dependencias de compilación. -->
+  <!-- Leaflet 1.9.4 y las herramientas de dibujo se cargan desde unpkg. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
   <style>
-    /* El diseño aprovecha toda la ventana y deja el mapa con el espacio restante. */
     * {
       box-sizing: border-box;
+    }
+
+    :root {
+      --azul: #145b7d;
+      --azul-oscuro: #10384f;
+      --fondo: #edf3f6;
+      --texto: #20313d;
+      --borde: #d9e3e9;
     }
 
     body {
@@ -19,77 +27,143 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      color: #1f2937;
-      background: #f3f6f8;
+      color: var(--texto);
+      background: var(--fondo);
       font-family: Arial, Helvetica, sans-serif;
     }
 
     header {
-      padding: 16px 24px 10px;
-      background: #ffffff;
-      border-bottom: 1px solid #d9e0e5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 24px;
+      color: #ffffff;
+      background: linear-gradient(115deg, var(--azul-oscuro), #1d7396);
     }
 
     h1 {
       margin: 0;
-      color: #173b57;
-      font-size: clamp(1.25rem, 2.5vw, 1.8rem);
+      font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+    }
+
+    header p {
+      margin: 5px 0 0;
+      color: #d8eaf2;
+      font-size: 0.9rem;
+    }
+
+    .insignia {
+      padding: 7px 11px;
+      border: 1px solid #ffffff66;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-size: 0.8rem;
     }
 
     .panel-control {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
-      padding: 12px 24px;
+      gap: 10px 12px;
+      padding: 13px 24px 10px;
       background: #ffffff;
-      border-bottom: 1px solid #d9e0e5;
+      border-bottom: 1px solid var(--borde);
+      box-shadow: 0 2px 8px #18384a0d;
     }
 
-    .panel-control label {
+    .campo {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .campo label {
       font-weight: 700;
+      font-size: 0.9rem;
     }
 
     select,
     button {
       min-height: 38px;
       padding: 8px 12px;
-      border: 1px solid #aab8c2;
-      border-radius: 5px;
+      border: 1px solid #b9c8d1;
+      border-radius: 7px;
       background: #ffffff;
-      color: #1f2937;
-      font-size: 0.95rem;
+      color: var(--texto);
+      font-size: 0.9rem;
     }
 
     button {
-      border-color: #17628b;
-      background: #17628b;
+      border-color: var(--azul);
+      background: var(--azul);
       color: #ffffff;
       cursor: pointer;
+      font-weight: 700;
     }
 
     button:hover {
-      background: #104b6b;
+      background: #0d415c;
     }
 
-    #contador {
+    button.boton-secundario {
+      border-color: #c8d4db;
+      background: #f6f9fa;
+      color: var(--azul-oscuro);
+    }
+
+    .resumen {
+      display: flex;
+      gap: 8px;
       margin-left: auto;
-      font-weight: 700;
-      white-space: nowrap;
+    }
+
+    .tarjeta-resumen {
+      min-width: 120px;
+      padding: 5px 10px;
+      border: 1px solid #e1e9ed;
+      border-radius: 8px;
+      background: #f7fafb;
+      text-align: center;
+    }
+
+    .tarjeta-resumen strong,
+    .tarjeta-resumen span {
+      display: block;
+    }
+
+    .tarjeta-resumen strong {
+      color: var(--azul);
+      font-size: 1rem;
+    }
+
+    .tarjeta-resumen span {
+      color: #627582;
+      font-size: 0.74rem;
     }
 
     #mensaje {
       flex-basis: 100%;
-      min-height: 1.2em;
-      color: #a43d24;
+      min-height: 1.15em;
+      color: #9b3829;
+      font-size: 0.9rem;
       font-weight: 700;
+    }
+
+    .ayuda-mapa {
+      padding: 7px 24px;
+      color: #536977;
+      background: #f8fafb;
+      border-bottom: 1px solid var(--borde);
+      font-size: 0.82rem;
     }
 
     #mapa {
       flex: 1;
-      min-height: 420px;
-      height: 70vh;
+      min-height: 450px;
+      height: 68vh;
       width: 100%;
+      z-index: 1;
     }
 
     .leyenda {
@@ -98,6 +172,10 @@
       background: rgba(255, 255, 255, 0.96);
       box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
       line-height: 1.7;
+    }
+
+    .leyenda {
+      box-shadow: 0 2px 8px #102d3b26;
     }
 
     .leyenda h2 {
@@ -128,8 +206,13 @@
 
     @media (max-width: 650px) {
       header {
+        align-items: flex-start;
         padding-right: 14px;
         padding-left: 14px;
+      }
+
+      .insignia {
+        display: none;
       }
 
       .panel-control {
@@ -137,35 +220,77 @@
         padding-left: 14px;
       }
 
-      #contador {
+      .campo {
+        flex: 1 1 100%;
+        justify-content: space-between;
+      }
+
+      .campo select {
+        flex: 1;
+        max-width: 65%;
+      }
+
+      .resumen {
+        flex: 1 1 100%;
         margin-left: 0;
+      }
+
+      .tarjeta-resumen {
+        flex: 1;
+      }
+
+      .ayuda-mapa {
+        padding-right: 14px;
+        padding-left: 14px;
       }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>Visor de Incidencias Urbanas – Huancayo</h1>
+    <div>
+      <h1>Visor de Incidencias Urbanas – Huancayo</h1>
+      <p>Consulta reportes y dibuja áreas de atención en el mapa.</p>
+    </div>
+    <span class="insignia">Sistema de información geográfica</span>
   </header>
 
   <section class="panel-control" aria-label="Panel de control de incidencias">
-    <label for="tipoIncidencia">Tipo de incidencia:</label>
-    <select id="tipoIncidencia">
-      <option value="">-- Seleccione un tipo --</option>
-      <option value="Bache">Bache</option>
-      <option value="Fuga">Fuga</option>
-      <option value="Luminaria">Luminaria</option>
-    </select>
+    <div class="campo">
+      <label for="tipoIncidencia">Registrar:</label>
+      <select id="tipoIncidencia" aria-label="Tipo de incidencia para registrar">
+        <option value="">-- Seleccione un tipo --</option>
+        <option value="Bache">Bache</option>
+        <option value="Fuga">Fuga</option>
+        <option value="Luminaria">Luminaria</option>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="filtroTipo">Filtrar mapa:</label>
+      <select id="filtroTipo" aria-label="Filtrar reportes visibles por tipo">
+        <option value="Todos">Todos los tipos</option>
+        <option value="Bache">Baches</option>
+        <option value="Fuga">Fugas</option>
+        <option value="Luminaria">Luminarias</option>
+      </select>
+    </div>
     <button id="verTodos" type="button">Ver todos los reportes</button>
-    <button id="vistaInicial" type="button">Vista inicial</button>
-    <output id="contador" aria-live="polite">Total de reportes: 0</output>
+    <button id="vistaInicial" class="boton-secundario" type="button">Vista inicial</button>
+    <div class="resumen" aria-live="polite">
+      <div class="tarjeta-resumen"><strong id="contador">6</strong><span>Total de reportes</span></div>
+      <div class="tarjeta-resumen"><strong id="contadorAreas">0</strong><span>Áreas dibujadas</span></div>
+    </div>
     <div id="mensaje" role="status" aria-live="polite"></div>
   </section>
 
+  <div class="ayuda-mapa">
+    Elige un tipo y pulsa en el mapa para registrar. Usa las herramientas de dibujo para crear, editar o eliminar áreas.
+  </div>
   <main id="mapa" aria-label="Mapa de incidencias urbanas en Huancayo"></main>
 
-  <!-- La lógica de la práctica y los datos se encuentran en este archivo externo. -->
+  <!-- Leaflet y Leaflet.draw se cargan por CDN; no se utiliza ningún framework. -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
   <script src="reportes.js"></script>
 </body>
 </html>
