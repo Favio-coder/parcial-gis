@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Visor de incidencias urbanas de Huancayo elaborado con Leaflet.">
+  <title>Visor de Incidencias Urbanas – Huancayo</title>
+
+  <!-- Leaflet 1.9.4 se carga desde unpkg, sin dependencias de compilación. -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    /* El diseño aprovecha toda la ventana y deja el mapa con el espacio restante. */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      color: #1f2937;
+      background: #f3f6f8;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    header {
+      padding: 16px 24px 10px;
+      background: #ffffff;
+      border-bottom: 1px solid #d9e0e5;
+    }
+
+    h1 {
+      margin: 0;
+      color: #173b57;
+      font-size: clamp(1.25rem, 2.5vw, 1.8rem);
+    }
+
+    .panel-control {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 24px;
+      background: #ffffff;
+      border-bottom: 1px solid #d9e0e5;
+    }
+
+    .panel-control label {
+      font-weight: 700;
+    }
+
+    select,
+    button {
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 1px solid #aab8c2;
+      border-radius: 5px;
+      background: #ffffff;
+      color: #1f2937;
+      font-size: 0.95rem;
+    }
+
+    button {
+      border-color: #17628b;
+      background: #17628b;
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #104b6b;
+    }
+
+    #contador {
+      margin-left: auto;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    #mensaje {
+      flex-basis: 100%;
+      min-height: 1.2em;
+      color: #a43d24;
+      font-weight: 700;
+    }
+
+    #mapa {
+      flex: 1;
+      min-height: 420px;
+      height: 70vh;
+      width: 100%;
+    }
+
+    .leyenda {
+      padding: 10px 12px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+      line-height: 1.7;
+    }
+
+    .leyenda h2 {
+      margin: 0 0 4px;
+      font-size: 0.95rem;
+    }
+
+    .muestra-color {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      margin-right: 7px;
+      border: 1px solid #222222;
+      border-radius: 50%;
+      vertical-align: -2px;
+    }
+
+    .tabla-popup {
+      border-collapse: collapse;
+    }
+
+    .tabla-popup th,
+    .tabla-popup td {
+      padding: 3px 6px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+    }
+
+    @media (max-width: 650px) {
+      header {
+        padding-right: 14px;
+        padding-left: 14px;
+      }
+
+      .panel-control {
+        padding-right: 14px;
+        padding-left: 14px;
+      }
+
+      #contador {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Visor de Incidencias Urbanas – Huancayo</h1>
+  </header>
+
+  <section class="panel-control" aria-label="Panel de control de incidencias">
+    <label for="tipoIncidencia">Tipo de incidencia:</label>
+    <select id="tipoIncidencia">
+      <option value="">-- Seleccione un tipo --</option>
+      <option value="Bache">Bache</option>
+      <option value="Fuga">Fuga</option>
+      <option value="Luminaria">Luminaria</option>
+    </select>
+    <button id="verTodos" type="button">Ver todos los reportes</button>
+    <button id="vistaInicial" type="button">Vista inicial</button>
+    <output id="contador" aria-live="polite">Total de reportes: 0</output>
+    <div id="mensaje" role="status" aria-live="polite"></div>
+  </section>
+
+  <main id="mapa" aria-label="Mapa de incidencias urbanas en Huancayo"></main>
+
+  <!-- La lógica de la práctica y los datos se encuentran en este archivo externo. -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="reportes.js"></script>
+</body>
+</html>
